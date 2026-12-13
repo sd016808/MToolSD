@@ -14,6 +14,8 @@ public static class ProjectService
     public static Project Create(Store store, string pickedPath)
     {
         var engine = Detect.Run(pickedPath);
+        // 同一個遊戲已經有專案：直接用它，不重複建立
+        if (store.FindByPath(engine.GameDir) is { } existing) return existing;
         var res = Extraction.Run(engine, store.Settings.SourceLang);
         var meta = new Dictionary<string, string>();
         WriteMeta(meta, res);

@@ -35,8 +35,44 @@ public sealed class Store
 
         foreach (var dir in Directory.EnumerateDirectories(_projectsDir))
         {
+            if (Path.GetFileName(dir).StartsWith('_')) continue;
             var p = Json.ReadFile<Project>(Path.Combine(dir, "project.json"));
             if (p != null && !string.IsNullOrEmpty(p.Id)) _projects[p.Id] = p;
+        }
+        RemoveDuplicates();
+    }
+
+    public static string NormalizePath(string path)
+    {
+        try { path = Path.GetFullPath(path); } catch { /* 保留原字串 */ }
+        return path.TrimEnd('\\', '/').ToLowerInvariant();
+    }
+
+    public Project? FindByPath(string gameDir)
+    {
+        var key = NormalizePath(gameDir);
+        return _projects.Values.FirstOrDefault(p => NormalizePath(p.GamePath) == key);
+    }
+
+    /// <summary>同一個遊戲資料夾只留一個專案（譯文最多者），其餘移到 projects/_duplicates/ 備份</summary>
+    private void RemoveDuplicates()
+    {
+        foreach (var group in _projects.Values.GroupBy(p => NormalizePath(p.GamePath)).Where(g => g.Count() > 1).ToList())
+        {
+            var keep = group.OrderByDescending(p => p.TranslatedCount).ThenByDescending(p => p.Entries.Count).ThenByDescending(p => p.UpdatedAt).First();
+            foreach (var dup in group.Where(p => p != keep))
+            {
+                _projects.TryRemove(dup.Id, out _);
+                var src = Path.Combine(_projectsDir, dup.Id);
+                var dst = Path.Combine(_projectsDir, "_duplicates", dup.Id);
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
+                    if (Directory.Exists(dst)) Directory.Delete(dst, true);
+                    Directory.Move(src, dst);
+                }
+                catch { /* 搬不動就只是不顯示 */ }
+            }
         }
     }
 

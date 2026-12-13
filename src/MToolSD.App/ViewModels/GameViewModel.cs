@@ -7,13 +7,39 @@ using MToolSD.Core.Translate;
 
 namespace MToolSD.App.ViewModels;
 
-public sealed class ProjectItem(Project project)
+public sealed partial class ProjectItem(Project project) : ObservableObject
 {
     public Project Project { get; } = project;
-    public string Name => Project.Name;
+    public string Name => DisplayName(Project);
     public string Engine => Project.Engine.Unity != null ? $"{Project.Engine.Name} {Project.Engine.Unity.Mode.ToUpperInvariant()}" : Project.Engine.Name;
     public string Counts => $"{Project.TranslatedCount} / {Project.Entries.Count}";
     public string Path => Project.GamePath;
+    /// <summary>沒有封面時顯示的字</summary>
+    public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "?";
+
+    [ObservableProperty] private Avalonia.Media.Imaging.Bitmap? _cover;
+    public bool HasCover => Cover != null;
+    partial void OnCoverChanged(Avalonia.Media.Imaging.Bitmap? value) => OnPropertyChanged(nameof(HasCover));
+
+    /// <summary>資料夾叫 game / build / Game Data 這類名字時，改用 exe 名或上層資料夾名顯示</summary>
+    public static string DisplayName(Project p)
+    {
+        var generic = new[] { "game", "build", "game data", "www", "data", "windows", "release" };
+        if (!generic.Contains(p.Name.Trim().ToLowerInvariant())) return p.Name;
+        return Covers.Keywords(p).FirstOrDefault(k => !generic.Contains(k.ToLowerInvariant())) ?? p.Name;
+    }
+
+    public void LoadCover(string? file)
+    {
+        if (file == null || !File.Exists(file)) { Cover = null; return; }
+        try
+        {
+            // 讀進記憶體，不鎖檔（之後可覆蓋）
+            using var ms = new MemoryStream(File.ReadAllBytes(file));
+            Cover = new Avalonia.Media.Imaging.Bitmap(ms);
+        }
+        catch { Cover = null; }
+    }
 }
 
 public partial class GameViewModel(MainViewModel main) : ObservableObject
@@ -73,9 +99,73 @@ public partial class GameViewModel(MainViewModel main) : ObservableObject
     public void ReloadProjects()
     {
         Projects.Clear();
-        foreach (var p in main.Store.Projects) Projects.Add(new ProjectItem(p));
+        foreach (var p in main.Store.Projects)
+        {
+            var item = new ProjectItem(p);
+            item.LoadCover(Covers.Cached(main.Store, p));
+            Projects.Add(item);
+        }
         _selected = Projects.FirstOrDefault(p => p.Project == main.Current);
         OnPropertyChanged(nameof(Selected));
+        OnPropertyChanged(nameof(CurrentCover));
+        _ = FetchMissingCoversAsync();
+    }
+
+    private bool _fetchingCovers;
+
+    /// <summary>背景上網補封面（一次一個；找不到的 7 天內不再查）</summary>
+    private async Task FetchMissingCoversAsync()
+    {
+        if (_fetchingCovers) return;
+        _fetchingCovers = true;
+        try
+        {
+            foreach (var item in Projects.ToList())
+            {
+                if (item.HasCover || Covers.RecentlyMissed(main.Store, item.Project)) continue;
+                string? file = null;
+                try { file = await Task.Run(() => Covers.FetchAsync(main.Store, item.Project, CancellationToken.None)); }
+                catch { /* 離線等：下次再試 */ }
+                if (file != null) { item.LoadCover(file); if (item.Project == Current) OnPropertyChanged(nameof(CurrentCover)); }
+            }
+        }
+        finally { _fetchingCovers = false; }
+    }
+
+    public Avalonia.Media.Imaging.Bitmap? CurrentCover => Projects.FirstOrDefault(p => p.Project == Current)?.Cover;
+    public bool HasCurrentCover => CurrentCover != null;
+
+    private ProjectItem? CurrentItem => Projects.FirstOrDefault(p => p.Project == Current);
+
+    [RelayCommand]
+    private async Task RefetchCover()
+    {
+        if (CurrentItem is not { } item) return;
+        await main.RunAsync("搜尋封面…", async () =>
+        {
+            Covers.Remove(main.Store, item.Project);
+            var file = await Task.Run(() => Covers.FetchAsync(main.Store, item.Project, CancellationToken.None));
+            item.LoadCover(file);
+            OnPropertyChanged(nameof(CurrentCover));
+            OnPropertyChanged(nameof(HasCurrentCover));
+            main.EndProgress(file != null ? "已找到封面" : "網路上找不到這款遊戲的封面，可以按「自訂封面」選一張圖片");
+        });
+    }
+
+    [RelayCommand]
+    private async Task CustomCover()
+    {
+        if (CurrentItem is not { } item) return;
+        var file = await Dialogs.PickFileAsync("選擇封面圖片", ("圖片", new[] { "*.jpg", "*.jpeg", "*.png", "*.webp", "*.bmp" }));
+        if (file == null) return;
+        try
+        {
+            Covers.SetCustom(main.Store, item.Project, file);
+            item.LoadCover(Covers.Cached(main.Store, item.Project));
+            OnPropertyChanged(nameof(CurrentCover));
+            OnPropertyChanged(nameof(HasCurrentCover));
+        }
+        catch (Exception ex) { main.Error("設定封面失敗：" + ex.Message); }
     }
 
     partial void OnSelectedChanged(ProjectItem? value)
@@ -110,7 +200,7 @@ public partial class GameViewModel(MainViewModel main) : ObservableObject
                      nameof(Selected), nameof(Current), nameof(HasProject), nameof(IsRunning), nameof(CanLaunch), nameof(IsIl2Cpp), nameof(IsUnreal),
                      nameof(SupportsCapture), nameof(SupportsRuntime), nameof(RuntimeInstalled), nameof(EngineText), nameof(ExeText), nameof(PathText),
                      nameof(CountText), nameof(RuntimeText), nameof(WarningsText), nameof(HasWarnings), nameof(SourceLang), nameof(TargetLang),
-                     nameof(AesKey), nameof(LiveTranslate),
+                     nameof(AesKey), nameof(LiveTranslate), nameof(CurrentCover), nameof(HasCurrentCover),
                  })
             OnPropertyChanged(name);
     }

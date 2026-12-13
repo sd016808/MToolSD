@@ -13,6 +13,16 @@ if (args.Length >= 2 && args[0] == "pak")
     foreach (var e in pak.Entries.Take(40)) Console.WriteLine($"  {e.Name} size={e.Size} u={e.UncompressedSize} m={pak.MethodName(e)} enc={e.Encrypted} blocks={e.Blocks.Count}");
     return 0;
 }
+if (args.Length >= 1 && args[0] == "covers")
+{
+    var st = new MToolSD.Core.Store(MToolSD.Core.Store.DefaultDataDir());
+    foreach (var pr in st.Projects)
+    {
+        var f = MToolSD.Core.Covers.Cached(st, pr) ?? await MToolSD.Core.Covers.FetchAsync(st, pr, CancellationToken.None);
+        Console.WriteLine($"{pr.Name,-40} kw=[{string.Join(" | ", MToolSD.Core.Covers.Keywords(pr))}] -> {(f == null ? "none" : new FileInfo(f).Length + " bytes")}");
+    }
+    return 0;
+}
 if (args.Length >= 2 && args[0] == "live")
 {
     // 啟動遊戲、注入，然後測試記憶體後端：roots → children → find

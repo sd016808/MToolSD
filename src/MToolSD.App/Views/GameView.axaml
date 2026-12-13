@@ -21,14 +21,23 @@
                  BorderBrush="{StaticResource LineBrush}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:ProjectItem">
-              <StackPanel Margin="2,3" Spacing="1">
-                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Classes="muted" FontSize="12">
-                  <Run Text="{Binding Engine}" />
-                  <Run Text="  ·  " />
-                  <Run Text="{Binding Counts}" />
-                </TextBlock>
-              </StackPanel>
+              <Grid ColumnDefinitions="Auto,*" Margin="0,3">
+                <Border Width="76" Height="57" CornerRadius="4" ClipToBounds="True" Background="#E3E7EE" Margin="0,0,10,0">
+                  <Panel>
+                    <TextBlock Text="{Binding Initial}" FontSize="22" FontWeight="SemiBold" Foreground="#8A94A6"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCover}" />
+                    <Image Source="{Binding Cover}" Stretch="UniformToFill" />
+                  </Panel>
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis">
+                    <Run Text="{Binding Engine}" />
+                    <Run Text="  ·  " />
+                    <Run Text="{Binding Counts}" />
+                  </TextBlock>
+                </StackPanel>
+              </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
@@ -48,6 +57,20 @@
     <ScrollViewer Grid.Column="1" Margin="10,0,0,0" IsVisible="{Binding HasProject}">
       <StackPanel Spacing="10">
         <Border Classes="panel">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Spacing="6" Margin="16,0,0,0" Width="280">
+              <Border Height="210" CornerRadius="6" ClipToBounds="True" Background="#E3E7EE">
+                <Panel>
+                  <TextBlock Text="沒有封面" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                             IsVisible="{Binding !HasCurrentCover}" />
+                  <Image Source="{Binding CurrentCover}" Stretch="Uniform" />
+                </Panel>
+              </Border>
+              <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                <Button Command="{Binding RefetchCoverCommand}" Content="重新抓封面" FontSize="12" />
+                <Button Command="{Binding CustomCoverCommand}" Content="自訂封面…" FontSize="12" />
+              </StackPanel>
+            </StackPanel>
           <Grid ColumnDefinitions="90,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" >
             <Grid.Styles>
               <Style Selector="TextBlock">
@@ -82,6 +105,7 @@
               </ComboBox>
             </StackPanel>
           </Grid>
+          </DockPanel>
         </Border>
 
         <Border Classes="panel">
