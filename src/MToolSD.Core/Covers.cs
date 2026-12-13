@@ -93,7 +93,7 @@ public static class Covers
         {
             var f = Path.Combine(dir, "steam_appid.txt");
             if (dir.Length > 0 && File.Exists(f) && int.TryParse(File.ReadAllText(f).Trim(), out var appId))
-                urls.Add($"https://cdn.cloudflare.steamstatic.com/steam/apps/{appId}/header.jpg");
+                urls.Add(await SteamHeaderAsync(appId, ct));
         }
         if (urls.Count > 0) return urls.Distinct().ToList();
 
@@ -134,6 +134,9 @@ public static class Covers
             // 「主標～副標」只取主標再試一次
             var cut = k.IndexOfAny(['～', '~', '：', ':', '-']);
             if (cut >= 2) Add(k[..cut].Trim());
+            // 一個名稱裡混了中日文標題（空白或～隔開）：每段各搜一次
+            foreach (var seg in k.Split([' ', '～', '~', '　'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (seg.Length >= 4 && seg != k && seg.Any(c => c > 0x2E80)) Add(seg);
         }
         return list;
     }
@@ -151,35 +154,56 @@ public static class Covers
 
     private static async Task<string?> SearchSteamAsync(string keyword, CancellationToken ct)
     {
-        System.Text.Json.Nodes.JsonNode? res;
-        try
-        {
-            res = System.Text.Json.Nodes.JsonNode.Parse(await Http.GetStringAsync(
-                $"https://store.steampowered.com/api/storesearch/?term={Uri.EscapeDataString(keyword)}&l=english&cc=US", ct));
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch { return null; }
         var key = Norm(keyword);
         if (key.Length < 3) return null;
-        var items = (res?["items"]?.AsArray() ?? [])
-            .Select(i => (Name: i?["name"]?.ToString() ?? "", Id: i?["id"]?.GetValue<int>() ?? 0))
-            .Where(i => i.Id > 0)
-            .ToList();
+        var items = new List<(string Name, int Id)>();
+        // 台灣商店區（美區會隱藏部分成人作品）；英文名與中文名各查一次
+        foreach (var lang in new[] { "english", "tchinese", "schinese" })
+        {
+            try
+            {
+                var res = System.Text.Json.Nodes.JsonNode.Parse(await Http.GetStringAsync(
+                    $"https://store.steampowered.com/api/storesearch/?term={Uri.EscapeDataString(keyword)}&l={lang}&cc=TW", ct));
+                items.AddRange((res?["items"]?.AsArray() ?? [])
+                    .Select(i => (Name: i?["name"]?.ToString() ?? "", Id: i?["id"]?.GetValue<int>() ?? 0))
+                    .Where(i => i.Id > 0));
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch { /* 下一個語言 */ }
+            if (items.Any(i => Norm(i.Name).StartsWith(key))) break;
+        }
         // 完全相同優先，其次是以關鍵字開頭的最短名稱
         var hit = items.FirstOrDefault(i => Norm(i.Name) == key);
         if (hit.Id == 0) hit = items.Where(i => Norm(i.Name).StartsWith(key)).OrderBy(i => i.Name.Length).FirstOrDefault();
-        return hit.Id == 0 ? null : $"https://cdn.cloudflare.steamstatic.com/steam/apps/{hit.Id}/header.jpg";
+        return hit.Id == 0 ? null : await SteamHeaderAsync(hit.Id, ct);
     }
 
+    /// <summary>新上架的作品圖片在帶雜湊的路徑，要從 appdetails 取；取不到才用舊路徑</summary>
+    private static async Task<string> SteamHeaderAsync(int appId, CancellationToken ct)
+    {
+        try
+        {
+            var res = System.Text.Json.Nodes.JsonNode.Parse(await Http.GetStringAsync(
+                $"https://store.steampowered.com/api/appdetails?appids={appId}&cc=TW&filters=basic", ct));
+            if (res?[appId.ToString()]?["data"]?["header_image"]?.ToString() is { Length: > 0 } url) return url;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { /* 用舊路徑 */ }
+        return $"https://cdn.cloudflare.steamstatic.com/steam/apps/{appId}/header.jpg";
+    }
+
+    /// <summary>比對用：去重音（Déjà → deja）、轉小寫、只留字母數字</summary>
     private static string Norm(string s) =>
-        new string(s.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+        new string(s.Normalize(System.Text.NormalizationForm.FormD)
+            .Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
+            .Select(char.ToLowerInvariant).Where(char.IsLetterOrDigit).ToArray());
 
     private static async Task<string?> SearchDlsiteAsync(string site, string keyword, CancellationToken ct)
     {
         string html;
         try
         {
-            html = await Http.GetStringAsync($"https://www.dlsite.com/{site}/fsr/=/language/jp/keyword/{Uri.EscapeDataString(keyword)}/", ct);
+            html = await Http.GetStringAsync($"https://www.dlsite.com/{site}/fsr/=/language/jp/keyword/{Uri.EscapeDataString(keyword)}/?locale=zh_CN", ct); // 中文版作品只在中文語系的搜尋結果出現
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch { return null; }
