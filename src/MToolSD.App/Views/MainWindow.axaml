@@ -1,0 +1,46 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MToolSD.App.ViewModels"
+        xmlns:v="using:MToolSD.App.Views"
+        x:Class="MToolSD.App.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="{Binding Title}"
+        Width="1180" Height="760" MinWidth="900" MinHeight="560"
+        WindowStartupLocation="CenterScreen" WindowState="Maximized"
+        Icon="/Assets/icon.ico"
+        Background="{StaticResource PanelBrush}">
+  <DockPanel>
+    <!-- 狀態列 -->
+    <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="10,4">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock Text="{Binding Status}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                   Classes.err="{Binding StatusIsError}">
+          <TextBlock.Styles>
+            <Style Selector="TextBlock.err">
+              <Setter Property="Foreground" Value="{StaticResource ErrBrush}" />
+            </Style>
+          </TextBlock.Styles>
+        </TextBlock>
+        <ProgressBar Grid.Column="1" Width="220" Height="6" MinHeight="6" Margin="12,0" VerticalAlignment="Center"
+                     IsVisible="{Binding ProgressVisible}" IsIndeterminate="{Binding ProgressIndeterminate}"
+                     Value="{Binding Progress}" Maximum="100" />
+        <TextBlock Grid.Column="2" Text="{Binding SessionText}" VerticalAlignment="Center" Classes="muted" />
+      </Grid>
+    </Border>
+
+    <TabControl Classes="main" SelectedIndex="{Binding SelectedTab}" Padding="0" Margin="0">
+      <TabItem Header="遊戲">
+        <v:GameView DataContext="{Binding Game}" />
+      </TabItem>
+      <TabItem Header="翻譯">
+        <v:TranslateView DataContext="{Binding Translate}" />
+      </TabItem>
+      <TabItem Header="修改">
+        <v:MemoryView DataContext="{Binding Memory}" />
+      </TabItem>
+      <TabItem Header="設定">
+        <v:SettingsView DataContext="{Binding Settings}" />
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</Window>

@@ -1,0 +1,153 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MToolSD.App.ViewModels"
+             xmlns:core="using:MToolSD.Core"
+             x:Class="MToolSD.App.Views.GameView"
+             x:DataType="vm:GameViewModel">
+  <Grid ColumnDefinitions="300,*" Margin="10">
+    <!-- 專案清單 -->
+    <Border Classes="panel" Padding="0">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="10" Spacing="6">
+          <TextBlock Classes="h" Text="專案" />
+          <Grid ColumnDefinitions="*,6,*">
+            <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    Command="{Binding OpenGameCommand}" Content="開啟遊戲 (.exe)" />
+            <Button Grid.Column="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    Command="{Binding OpenFolderCommand}" Content="開啟資料夾" />
+          </Grid>
+        </StackPanel>
+        <ListBox ItemsSource="{Binding Projects}" SelectedItem="{Binding Selected}" BorderThickness="0,1,0,0"
+                 BorderBrush="{StaticResource LineBrush}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ProjectItem">
+              <StackPanel Margin="2,3" Spacing="1">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="muted" FontSize="12">
+                  <Run Text="{Binding Engine}" />
+                  <Run Text="  ·  " />
+                  <Run Text="{Binding Counts}" />
+                </TextBlock>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+
+    <!-- 沒有專案 -->
+    <Border Grid.Column="1" Classes="panel" Margin="10,0,0,0" IsVisible="{Binding !HasProject}">
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="460">
+        <TextBlock Text="開始翻譯一款遊戲" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
+        <TextBlock Classes="muted" TextWrapping="Wrap" TextAlignment="Center"
+                   Text="按左上「開啟遊戲」選擇遊戲主程式，工具會自動判斷引擎並擷取文字。支援 RPG Maker（MV/MZ/VX/XP/2000）、Unity（Mono/IL2CPP）、Ren'Py、Unreal、Godot、Artemis、Kirikiri、Wolf、Electron 等。" />
+      </StackPanel>
+    </Border>
+
+    <!-- 專案資訊 -->
+    <ScrollViewer Grid.Column="1" Margin="10,0,0,0" IsVisible="{Binding HasProject}">
+      <StackPanel Spacing="10">
+        <Border Classes="panel">
+          <Grid ColumnDefinitions="90,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" >
+            <Grid.Styles>
+              <Style Selector="TextBlock">
+                <Setter Property="Margin" Value="0,3" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+              </Style>
+            </Grid.Styles>
+            <TextBlock Classes="muted" Text="引擎" />
+            <TextBlock Grid.Column="1" Text="{Binding EngineText}" FontWeight="SemiBold" />
+            <TextBlock Grid.Row="1" Classes="muted" Text="主程式" />
+            <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ExeText}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Row="2" Classes="muted" Text="資料夾" />
+            <SelectableTextBlock Grid.Row="2" Grid.Column="1" Text="{Binding PathText}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Row="3" Classes="muted" Text="文字" />
+            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding CountText}" />
+            <TextBlock Grid.Row="4" Classes="muted" Text="語言" />
+            <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,3">
+              <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SourceLang}" MinWidth="130">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="core:LanguageOption">
+                    <TextBlock Text="{Binding Name}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Text="→" VerticalAlignment="Center" />
+              <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding TargetLang}" MinWidth="130">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="core:LanguageOption">
+                    <TextBlock Text="{Binding Name}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <Border Classes="panel">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h" Text="執行" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding RuntimeText}" />
+            <WrapPanel>
+              <WrapPanel.Styles>
+                <Style Selector="Button">
+                  <Setter Property="Margin" Value="0,0,6,6" />
+                </Style>
+              </WrapPanel.Styles>
+              <Button Classes="primary" Command="{Binding LaunchCommand}" IsEnabled="{Binding CanLaunch}" Content="▶ 啟動遊戲" />
+              <Button Command="{Binding StopCommand}" IsEnabled="{Binding IsRunning}" Content="關閉遊戲" />
+              <Button Command="{Binding ReinjectCommand}" IsEnabled="{Binding IsRunning}" IsVisible="{Binding SupportsRuntime}" Content="套用最新譯文" />
+              <Button Command="{Binding RehookCommand}" IsEnabled="{Binding IsRunning}" IsVisible="{Binding Current.Engine.IsRpgMakerMvMz, FallbackValue=False}"
+                      Content="重新注入" ToolTip.Tip="遊戲按 F5 重新整理後掛鉤會消失，按這個重新掛上" />
+              <Button Command="{Binding ImportCapturedCommand}" IsVisible="{Binding SupportsCapture}" Content="匯入擷取文字" />
+            </WrapPanel>
+            <CheckBox IsVisible="{Binding IsIl2Cpp}" IsChecked="{Binding LiveTranslate}"
+                      Content="即時翻譯新文字（每句呼叫翻譯服務；不勾則只收集，之後批次翻譯）" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="panel">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h" Text="文字與譯文檔" />
+            <WrapPanel>
+              <WrapPanel.Styles>
+                <Style Selector="Button">
+                  <Setter Property="Margin" Value="0,0,6,6" />
+                </Style>
+              </WrapPanel.Styles>
+              <Button Command="{Binding RescanCommand}" IsEnabled="{Binding !Busy}" Content="重新擷取" ToolTip.Tip="遊戲更新後重新掃描；保留既有譯文" />
+              <Button Command="{Binding DeepScanCommand}" IsEnabled="{Binding !Busy}" Content="深度掃描" ToolTip.Tip="對整個資料夾做通用文字掃描（近似）" />
+              <Button Command="{Binding ExportJsonCommand}" Content="匯出 JSON" ToolTip.Tip="MTool 相容的 ManualTransFile.json" />
+              <Button Command="{Binding ImportJsonCommand}" Content="載入譯文" ToolTip.Tip="ManualTransFile.json / XUnity .txt / Translator++ .trans" />
+            </WrapPanel>
+            <StackPanel IsVisible="{Binding IsUnreal}" Spacing="4">
+              <TextBlock Classes="muted" Text="pak 加密金鑰（AES-256，64 位十六進位或 Base64；沒有加密就留空）" />
+              <TextBox Text="{Binding AesKey}" Watermark="0x..." FontFamily="{StaticResource MonoFont}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="panel" IsVisible="{Binding HasWarnings}">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="h" Text="擷取說明" />
+            <SelectableTextBlock Text="{Binding WarningsText}" TextWrapping="Wrap" Foreground="{StaticResource WarnBrush}" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="panel">
+          <WrapPanel>
+            <WrapPanel.Styles>
+              <Style Selector="Button">
+                <Setter Property="Margin" Value="0,0,6,0" />
+              </Style>
+            </WrapPanel.Styles>
+            <Button Command="{Binding OpenGameFolderCommand}" Content="開啟遊戲資料夾" />
+            <Button Command="{Binding ShowLogCommand}" IsVisible="{Binding Current.Engine.IsUnityFamily, FallbackValue=False}" Content="BepInEx 日誌" />
+            <Button Classes="danger" Command="{Binding UninstallRuntimeCommand}" IsVisible="{Binding RuntimeInstalled}" Content="移除執行環境" />
+            <Button Classes="danger" Command="{Binding DeleteProjectCommand}" Content="刪除專案" />
+          </WrapPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

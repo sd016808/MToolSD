@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MToolSD.App/MToolSD.App.csproj" />
+    <Project Path="src/MToolSD.Core/MToolSD.Core.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/MToolSD.Cli/MToolSD.Cli.csproj" />
+  </Folder>
+</Solution>

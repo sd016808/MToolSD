@@ -1,0 +1,99 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MToolSD.App.ViewModels"
+             xmlns:core="using:MToolSD.Core"
+             x:Class="MToolSD.App.Views.TranslateView"
+             x:DataType="vm:TranslateViewModel">
+  <Grid RowDefinitions="Auto,Auto,*,Auto,190" Margin="10">
+    <!-- 工具列 -->
+    <WrapPanel>
+      <WrapPanel.Styles>
+        <Style Selector="Button">
+          <Setter Property="Margin" Value="0,0,6,6" />
+        </Style>
+      </WrapPanel.Styles>
+      <Button Classes="primary" Command="{Binding TranslatePendingCommand}" IsEnabled="{Binding !Running}" Content="翻譯未翻條目" />
+      <Button Command="{Binding TranslateSelectedCommand}" IsEnabled="{Binding !Running}" Content="翻譯選取" />
+      <Button Command="{Binding RetranslateAllCommand}" IsEnabled="{Binding !Running}" Content="全部重翻" />
+      <Button Classes="danger" Command="{Binding StopCommand}" IsEnabled="{Binding Running}" Content="停止" />
+      <TextBlock Text="翻譯服務" VerticalAlignment="Center" Margin="8,0,6,6" Classes="muted" />
+      <ComboBox ItemsSource="{Binding Providers}" SelectedItem="{Binding Provider}" MinWidth="200" Margin="0,0,6,6" IsEnabled="{Binding !Running}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="core:ProviderConfig">
+            <TextBlock>
+              <Run Text="{Binding Name}" />
+              <Run Text="{Binding Model}" Foreground="{StaticResource MutedBrush}" />
+            </TextBlock>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <Button Command="{Binding EditGlossaryCommand}" Content="詞彙表" />
+      <Button Command="{Binding ApplyToGameCommand}" Content="套用到遊戲" ToolTip.Tip="把目前譯文送進執行中的遊戲" />
+    </WrapPanel>
+
+    <!-- 篩選 -->
+    <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,6">
+      <ComboBox ItemsSource="{x:Static vm:TranslateViewModel.Filters}" SelectedItem="{Binding Filter}" Width="110" />
+      <TextBox Grid.Column="1" Text="{Binding Search}" Watermark="搜尋原文 / 譯文 / 位置…" Margin="6,0" />
+      <CheckBox Grid.Column="2" IsChecked="{Binding SearchInTranslation}" Content="含譯文" Margin="0,0,12,0" />
+      <TextBlock Grid.Column="3" Text="{Binding Summary}" VerticalAlignment="Center" Classes="muted" />
+    </Grid>
+
+    <!-- 表格 -->
+    <DataGrid Grid.Row="2" x:Name="Grid" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}"
+              SelectionMode="Extended" AutoGenerateColumns="False" CanUserReorderColumns="False"
+              CanUserSortColumns="False" IsReadOnly="False" HeadersVisibility="Column" Background="White"
+              RowHeight="26">
+      <DataGrid.Columns>
+        <DataGridTextColumn x:DataType="vm:EntryRow" Header="#" Binding="{Binding Index}" IsReadOnly="True" Width="56" />
+        <DataGridTextColumn x:DataType="vm:EntryRow" Header="原文" Binding="{Binding KeyPreview}" IsReadOnly="True" Width="*" />
+        <DataGridTextColumn x:DataType="vm:EntryRow" Header="譯文" Binding="{Binding Value}" Width="*" />
+        <DataGridTemplateColumn x:DataType="vm:EntryRow" Header="狀態" Width="60" IsReadOnly="True">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate x:DataType="vm:EntryRow">
+              <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" Margin="6,0" ToolTip.Tip="{Binding Note}"
+                         Classes.ok="{Binding IsDone}" Classes.fail="{Binding IsFailed}">
+                <TextBlock.Styles>
+                  <Style Selector="TextBlock">
+                    <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                  </Style>
+                  <Style Selector="TextBlock.ok">
+                    <Setter Property="Foreground" Value="{StaticResource OkBrush}" />
+                  </Style>
+                  <Style Selector="TextBlock.fail">
+                    <Setter Property="Foreground" Value="{StaticResource ErrBrush}" />
+                  </Style>
+                </TextBlock.Styles>
+              </TextBlock>
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTextColumn x:DataType="vm:EntryRow" Header="位置" Binding="{Binding Where}" IsReadOnly="True" Width="170" />
+      </DataGrid.Columns>
+    </DataGrid>
+
+    <GridSplitter Grid.Row="3" Height="6" Background="Transparent" ResizeDirection="Rows" />
+
+    <!-- 單條編輯 -->
+    <Grid Grid.Row="4" ColumnDefinitions="*,8,*" RowDefinitions="Auto,*,Auto">
+      <TextBlock Classes="muted" Text="原文" Margin="0,0,0,4" />
+      <TextBox Grid.Row="1" Text="{Binding Selected.Key, FallbackValue=''}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" />
+      <TextBlock Grid.Column="2" Classes="muted" Text="譯文（Ctrl+Enter 儲存）" Margin="0,0,0,4" />
+      <TextBox Grid.Column="2" Grid.Row="1" x:Name="EditBox" Text="{Binding EditValue}" TextWrapping="Wrap" AcceptsReturn="True"
+               IsEnabled="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <WrapPanel Grid.Column="2" Grid.Row="2" Margin="0,6,0,0">
+        <WrapPanel.Styles>
+          <Style Selector="Button">
+            <Setter Property="Margin" Value="0,0,6,0" />
+          </Style>
+        </WrapPanel.Styles>
+        <Button Classes="primary" Command="{Binding SaveEditCommand}" Content="儲存" />
+        <Button Command="{Binding CopyOriginalCommand}" Content="複製原文" />
+        <Button Command="{Binding LockCommand}" Content="鎖定" ToolTip.Tip="鎖定的條目不會被重翻或匯入覆蓋" />
+        <Button Command="{Binding UnlockCommand}" Content="解鎖" />
+        <Button Command="{Binding SkipCommand}" Content="略過" ToolTip.Tip="不需要翻譯（例如程式字串）" />
+        <Button Classes="danger" Command="{Binding ClearTranslationCommand}" Content="清除譯文" />
+      </WrapPanel>
+    </Grid>
+  </Grid>
+</UserControl>

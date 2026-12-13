@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MToolSD.App.ViewModels"
+             x:Class="MToolSD.App.Views.MemoryView"
+             x:DataType="vm:MemoryViewModel">
+  <Grid RowDefinitions="Auto,*" Margin="10">
+    <Border Classes="panel" Margin="0,0,0,8" Padding="10,6">
+      <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" Classes="muted" />
+    </Border>
+
+    <Grid Grid.Row="1" ColumnDefinitions="380,6,*">
+      <!-- 左：物件樹與搜尋 -->
+      <Grid RowDefinitions="Auto,*,6,Auto,180">
+        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+          <TextBox Text="{Binding RootFilter}" Watermark="篩選型別 / 變數名稱" />
+          <Button Grid.Column="1" Classes="primary" Margin="6,0,0,0" Command="{Binding LoadRootsCommand}"
+                  IsEnabled="{Binding Connected}" Content="讀取物件" />
+        </Grid>
+        <TreeView Grid.Row="1" ItemsSource="{Binding Roots}" SelectedItem="{Binding SelectedNode}"
+                  Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+          <TreeView.Styles>
+            <Style Selector="TreeViewItem" x:DataType="vm:MemNodeVm">
+              <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+              <Setter Property="MinHeight" Value="24" />
+            </Style>
+          </TreeView.Styles>
+          <TreeView.ItemTemplate>
+            <TreeDataTemplate x:DataType="vm:MemNodeVm" ItemsSource="{Binding Children}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="{Binding Label}" FontWeight="{Binding IsGroup, Converter={x:Static vm:Converters.BoolToBold}}" />
+                <TextBlock Text="{Binding Detail}" Classes="muted" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+            </TreeDataTemplate>
+          </TreeView.ItemTemplate>
+        </TreeView>
+
+        <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,6">
+          <TextBox Text="{Binding FindQuery}" Watermark="搜尋名稱或數值（例如目前金錢 1200）" />
+          <ComboBox Grid.Column="1" ItemsSource="{x:Static vm:MemoryViewModel.FindModes}" SelectedItem="{Binding FindMode}" Margin="6,0" Width="72" />
+          <Button Grid.Column="2" Command="{Binding FindCommand}" IsEnabled="{Binding Connected}" Content="搜尋" />
+        </Grid>
+        <ListBox Grid.Row="4" ItemsSource="{Binding FindResults}" SelectedItem="{Binding SelectedHit}"
+                 Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:FindHitVm">
+              <StackPanel>
+                <TextBlock Text="{Binding PathText}" TextTrimming="CharacterEllipsis" FontSize="12" />
+                <TextBlock Text="{Binding ValueText}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+
+      <GridSplitter Grid.Column="1" Background="Transparent" ResizeDirection="Columns" />
+
+      <!-- 右：JSON 編輯 -->
+      <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*,Auto">
+        <SelectableTextBlock Text="{Binding PathText}" FontFamily="{StaticResource MonoFont}" Margin="0,0,0,6" TextTrimming="CharacterEllipsis" />
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="0,0,0,6" IsVisible="{Binding IsValueSelected}">
+          <TextBlock Text="值" VerticalAlignment="Center" Classes="muted" />
+          <TextBox Text="{Binding ValueText}" Width="320" />
+          <Button Classes="primary" Command="{Binding SetValueCommand}" Content="設定" />
+        </StackPanel>
+        <TextBox Grid.Row="2" Text="{Binding JsonText}" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap"
+                 FontFamily="{StaticResource MonoFont}" FontSize="12.5" Background="White"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+        <WrapPanel Grid.Row="3" Margin="0,8,0,0">
+          <WrapPanel.Styles>
+            <Style Selector="Button">
+              <Setter Property="Margin" Value="0,0,6,0" />
+            </Style>
+          </WrapPanel.Styles>
+          <TextBlock Text="深度" VerticalAlignment="Center" Margin="0,0,6,0" Classes="muted" />
+          <NumericUpDown Value="{Binding Depth}" Minimum="1" Maximum="10" Increment="1" FormatString="0" Width="100" Margin="0,0,10,0" />
+          <Button Command="{Binding DumpCommand}" IsEnabled="{Binding HasPath}" Content="重新讀取" />
+          <Button Classes="primary" Command="{Binding ApplyCommand}" IsEnabled="{Binding HasPath}" Content="寫回遊戲" />
+          <Button Command="{Binding FormatJsonCommand}" Content="格式化" />
+          <Button Command="{Binding RevertJsonCommand}" Content="還原" />
+          <TextBlock Classes="muted" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="12"
+                     Text="$ref / $more 是循環參照或深度上限，不會寫入；陣列長度不能改。" />
+        </WrapPanel>
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>

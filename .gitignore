@@ -1,0 +1,14 @@
+# build
+bin/
+obj/
+dist/
+*.log
+# 使用者資料 / 敏感檔案（不可公開）
+settings.json
+MToolSD_Data/
+scripts/.cache/
+ghidra_proj/
+ghidra-rgss.txt
+# 第三方專有檔案（不可散布）
+resources/xunity/fonts/
+plugins/refs/UnityEngine*.dll
